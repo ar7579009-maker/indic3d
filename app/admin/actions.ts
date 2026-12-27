@@ -2,6 +2,7 @@
 import { revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { CATEGORIES, slugify, sketchfabUid, TYPES } from '@/lib/catalogue';
+import { PRIVATE_FILES_BUCKET } from '@/lib/private-files';
 import { lookupSketchfab, mergeSketchfab } from '@/lib/sketchfab';
 import { requireAdmin, serverClient } from '@/lib/supabase/server';
 
@@ -93,7 +94,18 @@ export async function saveAsset(prev: FormState, form: FormData): Promise<FormSt
 
 export async function deleteAsset(form: FormData) {
   const db = await requireAdmin();
-  const { error } = await db.from('assets').delete().eq('id', Number(form.get('id')));
+  const id = Number(form.get('id'));
+  const { data: files, error: filesError } = await db.from('asset_files').select('object_key').eq('asset_id', id);
+  if (filesError && filesError.code !== 'PGRST205' && filesError.code !== '42P01') {
+    throw new Error(`Could not check the asset's private files: ${filesError.message}`);
+  }
+  if (files?.length) {
+    const { error: storageError } = await db.storage
+      .from(PRIVATE_FILES_BUCKET)
+      .remove(files.map((file) => file.object_key));
+    if (storageError) throw new Error(`Could not delete the asset's private files: ${storageError.message}`);
+  }
+  const { error } = await db.from('assets').delete().eq('id', id);
   if (error) throw new Error(error.message);
   refreshSite();
   redirect('/admin?done=deleted');

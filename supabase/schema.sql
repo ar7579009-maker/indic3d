@@ -31,6 +31,16 @@ create table public.asset_requests (
   created_at timestamptz not null default now()
 );
 
+create table public.asset_files (
+  id           bigint generated always as identity primary key,
+  asset_id     bigint not null references public.assets (id) on delete cascade,
+  object_key   text not null unique,
+  file_name    text not null check (char_length(file_name) between 1 and 200),
+  content_type text not null check (char_length(content_type) between 1 and 200),
+  size_bytes   bigint not null check (size_bytes > 0 and size_bytes <= 52428800),
+  created_at   timestamptz not null default now()
+);
+
 -- People allowed into /admin. Signing up does not add anyone here.
 create table public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade
@@ -63,16 +73,19 @@ create trigger touch_assets before update on public.assets
   for each row execute function public.touch_updated_at();
 
 -- Permissions: table grants first, then row-level security.
-revoke all on public.assets, public.asset_requests, public.admins from anon, authenticated;
+revoke all on public.assets, public.asset_requests, public.asset_files, public.admins from anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant select on public.assets to anon, authenticated;
 grant insert, update, delete on public.assets to authenticated;
 grant insert (asset, email) on public.asset_requests to anon, authenticated;
 grant select, delete on public.asset_requests to authenticated;
+grant select, insert, delete on public.asset_files to authenticated;
+grant usage, select on sequence public.asset_files_id_seq to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 
 alter table public.assets enable row level security;
 alter table public.asset_requests enable row level security;
+alter table public.asset_files enable row level security;
 alter table public.admins enable row level security;  -- no policies: not readable through the API
 
 create policy "anyone reads published assets" on public.assets
@@ -92,3 +105,21 @@ create policy "admins read requests" on public.asset_requests
   for select to authenticated using ((select public.is_admin()));
 create policy "admins delete requests" on public.asset_requests
   for delete to authenticated using ((select public.is_admin()));
+create policy "admins read asset files" on public.asset_files
+  for select to authenticated using ((select public.is_admin()));
+create policy "admins add asset files" on public.asset_files
+  for insert to authenticated with check ((select public.is_admin()));
+create policy "admins delete asset files" on public.asset_files
+  for delete to authenticated using ((select public.is_admin()));
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('indic3d-private-files', 'indic3d-private-files', false, 52428800);
+create policy "Indic3D admins read private files" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'indic3d-private-files' and (select public.is_admin()));
+create policy "Indic3D admins upload private files" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'indic3d-private-files' and (select public.is_admin()));
+create policy "Indic3D admins delete private files" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'indic3d-private-files' and (select public.is_admin()));

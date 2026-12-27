@@ -38,11 +38,25 @@ You need a free [Supabase](https://supabase.com) account, a GitHub account, a fr
 4. If you add your own domain, set `NEXT_PUBLIC_SITE_URL` to it and redeploy.
 5. Submit `https://your-site/sitemap.xml` in Google Search Console.
 
+### 5. Optional private files in Supabase Storage
+The Free plan includes 1 GB of file storage and 5 GB of egress, with a 50 MB maximum per file.
+This is suitable for small tests, not large model archives or footage.
+1. Run `supabase/private-files.sql` once in the existing project's Supabase SQL Editor. It
+   creates a private bucket and policies that allow only admins to upload, read, and delete.
+2. No additional storage credentials or environment variables are needed; the feature uses
+   the existing Supabase project.
+3. Open an asset in `/admin`, save it, then use its **Private files** section to upload files.
+
+The admin can create a five-minute download link. There is not yet a checkout or customer
+purchase check, so buyers cannot download these files yet. A signed link can still be used by
+anyone who receives it until it expires.
+
 ## Day to day
 - **Add or edit an asset:** `/admin`. Changes show on the site straight away.
+- **Attach private files:** save the asset, open its edit page, then upload in **Private files**.
 - **Hide without deleting:** untick "Show on the site".
 - **Preview images:** paste `https://` image links, one per line. Use images you have the right
-  to show. There is no file upload yet.
+  to show; preview images are still linked externally rather than uploaded.
 - **Requests:** `/admin/requests`. Nothing emails you, so look now and then.
 - **Free and licence:** the Sketchfab button only fills blanks and ticks "Free". It does not
   untick it if a creator later turns downloads off, so check before relying on it.
@@ -58,12 +72,14 @@ You need a free [Supabase](https://supabase.com) account, a GitHub account, a fr
   Recheck both hosts' terms and limits, as they change.
 
 ## What has and hasn't been tested
-Tested: the production build; the SQL and its permissions on a local PostgreSQL; browser
-tests of search, filters, asset pages, the request form and the admin, against a small
-stand-in for Supabase's API, with Sketchfab replies faked.
+Tested: the production build; the catalogue SQL and its permissions on a local PostgreSQL;
+browser tests of search, filters, asset pages, the request form and the admin, against a
+small stand-in for Supabase's API, with Sketchfab replies faked; private-file upload,
+temporary download (HTTP 200), and deletion against the existing Supabase project.
 
-Not tested: a real Supabase project, a real Netlify deploy, and the live Sketchfab API.
-Do one add, one request and one sign-out after you deploy.
+Not tested: a real Netlify deploy and the live Sketchfab API. Do one add, one request and one
+sign-out after you deploy.
 
 ## Not in this step
-Creator accounts, uploads, downloads and payments (steps 2 to 4 of your plan).
+Creator accounts, checkout, and customer purchase verification (later steps). Private file
+uploads are an admin-only foundation; customer download access must wait for verified payments.
