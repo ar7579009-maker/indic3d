@@ -40,6 +40,7 @@ export function AssetForm({ asset }: { asset?: Asset }) {
       {field('position', 'Order in “Featured” (lower comes first)', { type: 'number' })}
       <label className="check"><input type="checkbox" name="is_free" defaultChecked={v.is_free === 'on'} /> Free</label>
       <label className="check"><input type="checkbox" name="published" defaultChecked={v.published === 'on'} /> Show on the site</label>
+      <p className="fine">Uploaded files are downloadable by visitors only when both options are enabled.</p>
       {state.error && <p role="alert">{state.error}</p>}
       <button className="p" disabled={pending}>{pending ? 'Saving…' : 'Save asset'}</button>
     </form>

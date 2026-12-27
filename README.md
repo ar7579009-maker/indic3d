@@ -38,22 +38,26 @@ You need a free [Supabase](https://supabase.com) account, a GitHub account, a fr
 4. If you add your own domain, set `NEXT_PUBLIC_SITE_URL` to it and redeploy.
 5. Submit `https://your-site/sitemap.xml` in Google Search Console.
 
-### 5. Optional private files in Supabase Storage
+### 5. Optional files in Supabase Storage
 The Free plan includes 1 GB of file storage and 5 GB of egress, with a 50 MB maximum per file.
 This is suitable for small tests, not large model archives or footage.
-1. Run `supabase/private-files.sql` once in the existing project's Supabase SQL Editor. It
-   creates a private bucket and policies that allow only admins to upload, read, and delete.
+1. Run `supabase/private-files.sql` in the existing project's Supabase SQL Editor. It creates a
+   private bucket where only admins can upload and delete. Files attached to an asset marked
+   **Free** and **Show on the site** can be downloaded by visitors; paid or hidden files remain private.
 2. No additional storage credentials or environment variables are needed; the feature uses
    the existing Supabase project.
-3. Open an asset in `/admin`, save it, then use its **Private files** section to upload files.
+3. External assets keep linking to their source. For uploaded free models, mark the asset Free
+   and Show on the site, then attach files in its **Private files** section.
 
-The admin can create a five-minute download link. There is not yet a checkout or customer
-purchase check, so buyers cannot download these files yet. A signed link can still be used by
-anyone who receives it until it expires.
+Free uploaded files use five-minute download links. Paid files remain admin-only; checkout and
+customer purchase verification are not implemented. A signed link can be used by anyone who
+receives it until it expires.
 
 ## Day to day
 - **Add or edit an asset:** `/admin`. Changes show on the site straight away.
 - **Attach private files:** save the asset, open its edit page, then upload in **Private files**.
+- **Keep a paid upload private:** leave **Free** and **Show on the site** unchecked. Public
+  visitors cannot see or download the file.
 - **Hide without deleting:** untick "Show on the site".
 - **Preview images:** paste `https://` image links, one per line. Use images you have the right
   to show; preview images are still linked externally rather than uploaded.
@@ -75,7 +79,8 @@ anyone who receives it until it expires.
 Tested: the production build; the catalogue SQL and its permissions on a local PostgreSQL;
 browser tests of search, filters, asset pages, the request form and the admin, against a
 small stand-in for Supabase's API, with Sketchfab replies faked; private-file upload,
-temporary download (HTTP 200), and deletion against the existing Supabase project.
+temporary download and deletion; anonymous free-file download (HTTP 200) and paid-asset
+download denial (HTTP 404) against the existing Supabase project.
 
 Not tested: a real Netlify deploy and the live Sketchfab API. Do one add, one request and one
 sign-out after you deploy.

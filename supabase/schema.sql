@@ -79,6 +79,7 @@ grant select on public.assets to anon, authenticated;
 grant insert, update, delete on public.assets to authenticated;
 grant insert (asset, email) on public.asset_requests to anon, authenticated;
 grant select, delete on public.asset_requests to authenticated;
+grant select on public.asset_files to anon;
 grant select, insert, delete on public.asset_files to authenticated;
 grant usage, select on sequence public.asset_files_id_seq to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
@@ -107,6 +108,14 @@ create policy "admins delete requests" on public.asset_requests
   for delete to authenticated using ((select public.is_admin()));
 create policy "admins read asset files" on public.asset_files
   for select to authenticated using ((select public.is_admin()));
+create policy "public reads free published asset files" on public.asset_files
+  for select to anon, authenticated
+  using (
+    exists (
+      select 1 from public.assets a
+      where a.id = asset_files.asset_id and a.published and a.is_free
+    )
+  );
 create policy "admins add asset files" on public.asset_files
   for insert to authenticated with check ((select public.is_admin()));
 create policy "admins delete asset files" on public.asset_files
@@ -117,6 +126,17 @@ values ('indic3d-private-files', 'indic3d-private-files', false, 52428800);
 create policy "Indic3D admins read private files" on storage.objects
   for select to authenticated
   using (bucket_id = 'indic3d-private-files' and (select public.is_admin()));
+create policy "Public downloads of free published files" on storage.objects
+  for select to anon, authenticated
+  using (
+    bucket_id = 'indic3d-private-files'
+    and exists (
+      select 1
+      from public.asset_files af
+      join public.assets a on a.id = af.asset_id
+      where af.object_key = name and a.published and a.is_free
+    )
+  );
 create policy "Indic3D admins upload private files" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'indic3d-private-files' and (select public.is_admin()));

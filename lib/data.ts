@@ -19,3 +19,13 @@ export async function getAssets(): Promise<Asset[]> {
   if (error) throw new Error(`Could not load assets: ${error.message}`);
   return data as Asset[];
 }
+
+export async function getPublicAssetFiles(assetId: number) {
+  const { data, error } = await reader()
+    .from('asset_files')
+    .select('id,file_name')
+    .eq('asset_id', assetId)
+    .order('created_at');
+  if (error) throw new Error(`Could not load public asset files: ${error.message}`);
+  return data ?? [];
+}

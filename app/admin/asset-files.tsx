@@ -101,7 +101,7 @@ export function AssetFiles({
   return (
     <section className="stack">
       <h2>Private files</h2>
-      <p>Stored in a private Supabase bucket. Temporary downloads are admin-only until checkout verifies customer purchases.</p>
+      <p>Files stay in a private bucket. Visitors can download them only when the asset is marked Free and shown on the site; paid and hidden files remain admin-only.</p>
       {setupError ? (
         <p role="alert">{setupError}</p>
       ) : (

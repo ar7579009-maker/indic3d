@@ -1,6 +1,7 @@
 'use server';
 
 import { randomUUID } from 'node:crypto';
+import { revalidatePath, updateTag } from 'next/cache';
 import {
   MAX_PRIVATE_FILE_BYTES,
   PRIVATE_FILES_BUCKET,
@@ -20,6 +21,11 @@ export type AssetFile = {
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const failed = <T>(error: string): Result<T> => ({ ok: false, error });
+
+function refreshPublicFiles() {
+  updateTag('assets');
+  revalidatePath('/', 'layout');
+}
 
 function cleanFileName(value: string) {
   const name = value.replace(/\\/g, '/').split('/').pop()?.replace(/[\u0000-\u001f\u007f]/g, '').trim();
@@ -87,6 +93,7 @@ export async function completeAssetFileUpload(
     return failed(`Could not save file details: ${error.message}`);
   }
 
+  refreshPublicFiles();
   return { ok: true, value: data as AssetFile };
 }
 
@@ -126,5 +133,6 @@ export async function deleteAssetFile(fileId: number): Promise<Result<{ id: numb
 
   const { error: deleteError } = await db.from('asset_files').delete().eq('id', fileId);
   if (deleteError) return failed(`Stored file deleted, but its database record was not: ${deleteError.message}`);
+  refreshPublicFiles();
   return { ok: true, value: { id: fileId } };
 }

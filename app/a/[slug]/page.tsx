@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { colour, sketchfabUid } from '@/lib/catalogue';
-import { getAssets } from '@/lib/data';
+import { getAssets, getPublicAssetFiles } from '@/lib/data';
 import { Card } from '../../components/card';
 import { Gallery } from '../../components/gallery';
 import { RequestSection } from '../../components/request-section';
@@ -35,6 +35,7 @@ export default async function AssetPage({ params }: Props) {
   const asset = assets.find((a) => a.slug === slug);
   if (!asset) notFound();
 
+  const freeFiles = asset.is_free ? await getPublicAssetFiles(asset.id) : [];
   const related = assets.filter((a) => a.category === asset.category && a.id !== asset.id).slice(0, 4);
   const details = [
     ...(asset.creator ? [['Creator', asset.creator]] : []),
@@ -75,6 +76,18 @@ export default async function AssetPage({ params }: Props) {
             <a className="p" href={asset.source_url} target="_blank" rel="noopener noreferrer">View on {asset.source}</a>
           </aside>
         </div>
+        {freeFiles.length > 0 && (
+          <section>
+            <h2>Free downloads</h2>
+            <ul>
+              {freeFiles.map((file) => (
+                <li key={file.id}>
+                  <a className="p" href={`/a/${asset.slug}/files/${file.id}/download`}>Download {file.file_name}</a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {related.length > 0 && (
           <>
             <h2>More in {asset.category}</h2>
