@@ -4,12 +4,12 @@ import { isPublicListing, toCard, type Asset, type CardData, type Collection } f
 import { SPIN_BUCKET, SPIN_FILE, SPIN_SIGNED_URL_TTL_SECONDS } from './private-files';
 
 /** Public, signed-out reads. Cached for a day and cleared when you save in /admin. */
-function reader() {
+function reader(tag: 'assets' | 'settings' = 'assets') {
   const { url, key } = supabaseEnv();
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
-      fetch: (input, init) => fetch(input, { ...init, next: { revalidate: 86400, tags: ['assets'] } }),
+      fetch: (input, init) => fetch(input, { ...init, next: { revalidate: 86400, tags: [tag] } }),
     },
   });
 }
@@ -99,7 +99,7 @@ export type Settings = {
 };
 
 export async function getSettings(): Promise<Settings> {
-  const { data, error } = await reader()
+  const { data, error } = await reader('settings')
     .from('site_settings').select('contact_name,contact_email,analytics_token,uploads_open').maybeSingle();
   if (error && error.code !== 'PGRST205' && error.code !== '42P01') {
     throw new Error(`Could not load site settings: ${error.message}`);
