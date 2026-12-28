@@ -8,6 +8,7 @@ import {
   createAssetFileDownloadUrl,
   createAssetFilePath,
   deleteAssetFile,
+  setFileVisibility,
   type AssetFile,
 } from './files-actions';
 
@@ -27,7 +28,11 @@ export function AssetFiles({
   assetId,
   files: initialFiles,
   setupError,
+  owner,
+  locked,
 }: {
+  owner: boolean;
+  locked: boolean;
   assetId: number;
   files: AssetFile[];
   setupError?: string;
@@ -42,31 +47,46 @@ export function AssetFiles({
     setBusy(true);
     setError('');
     setNotice('');
-    try {
-      for (const file of Array.from(selected)) {
+    const problems: string[] = [];
+    for (const file of Array.from(selected)) {
+      try {
         if (!file.size || file.size > MAX_PRIVATE_FILE_BYTES) {
           throw new Error(`${file.name}: files must be non-empty and no larger than 50 MB.`);
         }
 
-        const contentType = file.type || 'application/octet-stream';
-        const prepared = await createAssetFilePath(assetId, file.name);
+        const prepared = await createAssetFilePath(assetId, file.name, file.size);
         if (!prepared.ok) throw new Error(prepared.error);
 
-        const { error: uploadError } = await browserClient()
-          .storage.from(PRIVATE_FILES_BUCKET)
-          .upload(prepared.value.objectKey, file, { contentType, upsert: false });
-        if (uploadError) throw new Error(`${file.name}: Supabase Storage upload failed: ${uploadError.message}`);
+        const { objectKey, put } = prepared.value;
+        if (put) {
+          const sent = await fetch(put.url, { method: 'PUT', headers: put.headers, body: file });
+          if (!sent.ok) throw new Error(`${file.name}: upload failed (${sent.status}).`);
+        } else {
+          const { error: uploadError } = await browserClient()
+            .storage.from(PRIVATE_FILES_BUCKET)
+            .upload(objectKey, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+          if (uploadError) throw new Error(`${file.name}: upload failed: ${uploadError.message}`);
+        }
 
         const saved = await completeAssetFileUpload(assetId, prepared.value.objectKey, file.name);
         if (!saved.ok) throw new Error(saved.error);
         setFiles((current) => [...current, saved.value]);
+      } catch (error) {
+        problems.push(error instanceof Error ? error.message : `${file.name}: upload failed.`);
       }
-      setNotice('Upload complete.');
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Upload failed.');
-    } finally {
-      setBusy(false);
     }
+    setError(problems.join(' '));
+    if (!problems.length) setNotice('Upload complete. New files are private.');
+    setBusy(false);
+  }
+
+  async function toggle(file: AssetFile) {
+    setBusy(true);
+    setError('');
+    const result = await setFileVisibility(file.id, !file.is_public);
+    if (result.ok) setFiles((all) => all.map((f) => (f.id === file.id ? { ...f, is_public: !f.is_public } : f)));
+    else setError(result.error);
+    setBusy(false);
   }
 
   async function download(fileId: number) {
@@ -100,8 +120,8 @@ export function AssetFiles({
 
   return (
     <section className="stack">
-      <h2>Private files</h2>
-      <p>Files stay in a private bucket. Visitors can download them only when the asset is marked Free and shown on the site; paid and hidden files remain admin-only.</p>
+      <h2>Files</h2>
+      <p>Visitors can download a file only when it is Public and the asset is both Free and Live. New files start Private.</p>
       {setupError ? (
         <p role="alert">{setupError}</p>
       ) : (
@@ -111,7 +131,7 @@ export function AssetFiles({
             <input
               type="file"
               multiple
-              disabled={busy}
+              disabled={busy || locked}
               onChange={(event) => {
                 void upload(event.currentTarget.files);
                 event.currentTarget.value = '';
@@ -124,14 +144,15 @@ export function AssetFiles({
             <ul>
               {files.map((file) => (
                 <li key={file.id}>
-                  {file.file_name} ({formatBytes(file.size_bytes)}){' '}
+                  {file.file_name} ({formatBytes(file.size_bytes)}) <strong>{file.is_public ? 'Public' : 'Private'}</strong>{' '}
+                  {owner && <button type="button" disabled={busy} onClick={() => void toggle(file)}>{file.is_public ? 'Make private' : 'Make public'}</button>}{' '}
                   <button type="button" disabled={busy} onClick={() => void download(file.id)}>Download (5-minute link)</button>{' '}
-                  <button type="button" disabled={busy} onClick={() => void remove(file.id)}>Delete</button>
+                  <button type="button" disabled={busy || locked} onClick={() => void remove(file.id)}>Delete</button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p>No private files uploaded.</p>
+            <p>No files uploaded.</p>
           )}
         </>
       )}

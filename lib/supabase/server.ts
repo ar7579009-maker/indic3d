@@ -30,3 +30,14 @@ export async function requireAdmin() {
   if (!isAdmin) redirect('/admin/login?denied=1');
   return db;
 }
+
+export async function isOwner(db: Awaited<ReturnType<typeof serverClient>>) {
+  const { data } = await db.rpc('is_owner');
+  return Boolean(data);
+}
+
+export async function requireOwner() {
+  const db = await requireAdmin();
+  if (!(await isOwner(db))) redirect('/admin?done=denied');
+  return db;
+}

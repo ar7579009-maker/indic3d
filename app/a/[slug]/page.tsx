@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { colour, sketchfabUid } from '@/lib/catalogue';
-import { getAssets, getPublicAssetFiles } from '@/lib/data';
+import { checkedLabel, colour, REUSE, sketchfabUid, yesNo } from '@/lib/catalogue';
+import { getAssets, getPublicAssetFiles, getRelated, getSpin } from '@/lib/data';
+import { Licence, Price } from '../../components/badges';
 import { Card } from '../../components/card';
 import { Gallery } from '../../components/gallery';
 import { RequestSection } from '../../components/request-section';
+import { SpinViewer } from '../../components/spin-viewer';
 import { SiteHeader } from '../../components/site-header';
 
 export const revalidate = 300;
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: asset.title,
     description,
     alternates: { canonical: `/a/${asset.slug}` },
-    openGraph: { title: asset.title, description, url: `/a/${asset.slug}`, images: asset.images.slice(0, 1) },
+    openGraph: { title: asset.title, description, url: `/a/${asset.slug}`, images: [asset.images[0] ?? '/share.png'] },
   };
 }
 
@@ -36,12 +38,23 @@ export default async function AssetPage({ params }: Props) {
   if (!asset) notFound();
 
   const freeFiles = asset.is_free ? await getPublicAssetFiles(asset.id) : [];
-  const related = assets.filter((a) => a.category === asset.category && a.id !== asset.id).slice(0, 4);
-  const details = [
-    ...(asset.creator ? [['Creator', asset.creator]] : []),
-    ['Price', asset.is_free ? 'Free' : 'See source'],
-    ['Licence', asset.licence],
-    ['File formats', asset.formats],
+  const spinUrl = await getSpin(asset.id);
+  const related = await getRelated(asset);
+  const details: [string, React.ReactNode][] = [
+    ...(asset.creator ? [['Creator', asset.creator] as [string, React.ReactNode]] : []),
+    ['Price', <Price key="price" asset={asset} />],
+    ['Licence', <Licence key="licence" value={asset.licence} />],
+    ['Reuse rights', REUSE[asset.reuse]],
+    ['Licence link', asset.licence_url
+      ? <a href={asset.licence_url} target="_blank" rel="noopener noreferrer">Read the licence</a>
+      : 'Not provided'],
+    ['Licence checked', checkedLabel(asset.licence_checked_on)],
+    ['File formats', asset.formats === 'See source' ? 'Not listed' : asset.formats],
+    ...(asset.file_size ? [['File size', asset.file_size] as [string, React.ReactNode]] : []),
+    ...(asset.texture_res ? [['Texture resolution', asset.texture_res] as [string, React.ReactNode]] : []),
+    ...(asset.units ? [['Units', asset.units] as [string, React.ReactNode]] : []),
+    ['Rigged', yesNo(asset.rigged)],
+    ['Animated', yesNo(asset.animated)],
     ['Type', asset.type],
     ['Category', asset.category],
     ['Source', asset.source],
@@ -54,26 +67,34 @@ export default async function AssetPage({ params }: Props) {
     image: asset.images[0],
     isAccessibleForFree: asset.is_free,
     creator: asset.creator ? { '@type': 'Person', name: asset.creator } : undefined,
-    sameAs: asset.source_url,
+    sameAs: asset.source_url || undefined,
   };
 
   return (
     <>
-      <style>{`body{--bg:${colour(asset.category)}}`}</style>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <SiteHeader />
       <main className="w">
         <p><Link href="/">Back to all assets</Link></p>
         <div className="view">
           <div>
-            <Gallery key={asset.id} title={asset.title} images={asset.images} uid={sketchfabUid(asset.source_url)} />
+            <Gallery
+              key={asset.id}
+              title={asset.title}
+              images={asset.images}
+              imageAlts={asset.image_alts}
+              uid={sketchfabUid(asset.source_url)}
+            />
+            {spinUrl && <SpinViewer title={asset.title} url={spinUrl} />}
             <p>{asset.description}</p>
             {asset.note && <p className="sub">{asset.note}</p>}
           </div>
-          <aside>
+          <aside style={{ '--c': colour(asset.category) } as React.CSSProperties}>
             <h1>{asset.title}</h1>
             <dl>{details.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-            <a className="p" href={asset.source_url} target="_blank" rel="noopener noreferrer">View on {asset.source}</a>
+            {asset.attribution && <p className="fine"><strong>Credit and conditions:</strong> {asset.attribution}</p>}
+            {asset.source_url && <a className="p" href={asset.source_url} target="_blank" rel="noopener noreferrer">View on {asset.source}</a>}
+            <p className="report"><Link href={`/report?asset=${asset.slug}`} prefetch={false}>Report or request removal</Link></p>
           </aside>
         </div>
         {freeFiles.length > 0 && (

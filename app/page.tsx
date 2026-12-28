@@ -1,12 +1,13 @@
-import { getAssets } from '@/lib/data';
+import { getCards } from '@/lib/data';
 import { Catalogue } from './catalogue';
 import { RequestSection } from './components/request-section';
 
-export const revalidate = 300;
+export const revalidate = 86400;
 
 export default async function Home() {
+  const cards = await getCards();
   return (
-    <Catalogue assets={await getAssets()}>
+    <Catalogue initial={cards.slice(0, 60)} total={cards.length}>
       <RequestSection />
     </Catalogue>
   );

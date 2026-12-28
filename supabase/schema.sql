@@ -9,7 +9,7 @@ create table public.assets (
   category    text not null check (category in ('Architecture','Environments','Objects & props',
                 'People & wearables','Animals & plants','Vehicles & machines','Surfaces & effects')),
   source      text not null check (char_length(source) between 1 and 80),
-  source_url  text not null check (source_url ~* '^https?://'),
+  source_url  text not null default '' check (source_url = '' or source_url ~* '^https?://'),
   creator     text not null default '',
   description text not null default '' check (char_length(description) <= 4000),
   keywords    text not null default '',

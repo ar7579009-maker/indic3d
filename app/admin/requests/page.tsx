@@ -1,9 +1,10 @@
-import { requireAdmin } from '@/lib/supabase/server';
+import { isOwner, requireAdmin } from '@/lib/supabase/server';
 import { deleteRequest } from '../actions';
 import { AdminNav } from '../nav';
 
 export default async function Requests() {
   const db = await requireAdmin();
+  const owner = await isOwner(db);
   const { data, error } = await db.from('asset_requests').select('*').order('created_at', { ascending: false }).limit(200);
   if (error) throw new Error(error.message);
   return (
@@ -21,10 +22,10 @@ export default async function Requests() {
                   <td>{r.asset}</td>
                   <td><a href={`mailto:${encodeURIComponent(r.email).replace('%40', '@')}`}>{r.email}</a></td>
                   <td>
-                    <form action={deleteRequest}>
+                    {owner && <form action={deleteRequest}>
                       <input type="hidden" name="id" value={r.id} />
                       <button>Delete</button>
-                    </form>
+                    </form>}
                   </td>
                 </tr>
               ))}

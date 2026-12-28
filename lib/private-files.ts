@@ -1,3 +1,9 @@
 export const PRIVATE_FILES_BUCKET = 'indic3d-private-files';
 export const MAX_PRIVATE_FILE_BYTES = 50 * 1024 ** 2;
 export const PRIVATE_FILE_DOWNLOAD_TTL_SECONDS = 5 * 60;
+export const SPIN_BUCKET = 'indic3d-spins';
+export const SPIN_FILE = 'view.spin';
+export const SPIN_SIGNED_URL_TTL_SECONDS = 60 * 60;
+export const MAX_SPIN_BYTES = 50 * 1024 ** 2;
+export const PREVIEW_BUCKET = 'indic3d-previews';
+export const MAX_PREVIEW_BYTES = 5 * 1024 ** 2;

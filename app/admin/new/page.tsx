@@ -1,14 +1,14 @@
-import { requireAdmin } from '@/lib/supabase/server';
+import { isOwner, requireAdmin } from '@/lib/supabase/server';
 import { AssetForm } from '../asset-form';
 import { AdminNav } from '../nav';
 
 export default async function NewAsset() {
-  await requireAdmin();
+  const db = await requireAdmin();
   return (
     <>
       <AdminNav />
       <h1>Add asset</h1>
-      <AssetForm />
+      <AssetForm owner={await isOwner(db)} />
     </>
   );
 }

@@ -1,4 +1,6 @@
 -- Re-run on an existing Indic3D project to enable private file storage and refresh its policies.
+do $$ begin if to_regprocedure('public.is_owner()') is not null then
+  raise exception 'Already upgraded: do not run this file again.'; end if; end $$;
 create table if not exists public.asset_files (
   id           bigint generated always as identity primary key,
   asset_id     bigint not null references public.assets (id) on delete cascade,

@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { supabaseEnv } from './lib/supabase/env';
 
-/** Keeps the admin sign-in fresh. Access checks happen in requireAdmin() and in the database. */
+/** Keeps sign-ins fresh. Access checks happen in the pages, the actions and the database. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, key } = supabaseEnv();
@@ -21,4 +21,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: '/admin/:path*' };
+export const config = { matcher: ['/admin/:path*', '/account/:path*'] };

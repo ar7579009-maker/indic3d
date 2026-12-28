@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { PRIVATE_FILES_BUCKET, PRIVATE_FILE_DOWNLOAD_TTL_SECONDS } from '@/lib/private-files';
+import { downloadUrl } from '@/lib/files';
 import { serverClient } from '@/lib/supabase/server';
 
 type RouteContext = { params: Promise<{ fileId: string; slug: string }> };
@@ -29,19 +29,21 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   const { data: file, error: fileError } = await db
     .from('asset_files')
-    .select('object_key,file_name')
+    .select('*')
     .eq('id', id)
     .eq('asset_id', asset.id)
+    .eq('is_public', true)
     .maybeSingle();
   if (fileError) return message(500, 'Could not load this file.');
   if (!file) return message(404, 'File not found.');
 
-  const { data: signed, error: signError } = await db.storage
-    .from(PRIVATE_FILES_BUCKET)
-    .createSignedUrl(file.object_key, PRIVATE_FILE_DOWNLOAD_TTL_SECONDS, { download: file.file_name });
-  if (signError) return message(500, 'Could not prepare this download.');
-
-  return NextResponse.redirect(signed.signedUrl, {
+  let url: string;
+  try {
+    url = await downloadUrl(db, file);
+  } catch {
+    return message(500, 'Could not prepare this download.');
+  }
+  return NextResponse.redirect(url, {
     status: 302,
     headers: { 'Cache-Control': 'private, no-store, max-age=0' },
   });

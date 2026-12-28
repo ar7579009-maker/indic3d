@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useActionState } from 'react';
 import { sendRequest } from '../actions';
 
@@ -14,7 +15,7 @@ export function RequestSection() {
         <button className="p" disabled={pending}>{pending ? 'Sending…' : 'Send request'}</button>
       </form>
       <p role="status">{state.message}</p>
-      <p className="fine">We use your email only to reply about this request.</p>
+      <p className="fine">We use your email only to reply about this request, and delete it after about 12 months. <Link href="/privacy">Privacy</Link></p>
     </section>
   );
 }

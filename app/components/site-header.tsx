@@ -1,22 +1,20 @@
 'use client';
 import Link from 'next/link';
-import { TYPES } from '@/lib/catalogue';
 
 type Controls = {
   q: string;
-  type: string;
   onSearch: (q: string) => void;
   onSubmit: () => void;
-  onType: (type: string) => void;
   onHome: () => void;
 };
 
-/** On the catalogue page `controls` filters in place; elsewhere the search and tabs are ordinary links. */
+/** On the catalogue page `controls` searches in place; elsewhere the search is an ordinary form. */
 export function SiteHeader({ controls }: { controls?: Controls }) {
-  const tabs = [['', 'All assets'], ...TYPES];
   const focusRequest = (e: React.MouseEvent) => {
+    const section = document.getElementById('request');
+    if (!section) return; // No form on this page: follow the link to the home page's.
     e.preventDefault();
-    document.getElementById('request')?.scrollIntoView();
+    section.scrollIntoView();
     document.querySelector<HTMLInputElement>('#rf input')?.focus({ preventScroll: true });
   };
   return (
@@ -32,17 +30,9 @@ export function SiteHeader({ controls }: { controls?: Controls }) {
             {...(controls ? { value: controls.q, onChange: (e: React.ChangeEvent<HTMLInputElement>) => controls.onSearch(e.target.value) } : {})}
           />
         </form>
-        <a className="p" href="#request" onClick={focusRequest}>Request an asset</a>
+        <Link className="share" href="/account" prefetch={false}>Upload</Link>
+        <a className="p" href="/#request" onClick={focusRequest}>Request an asset</a>
       </div>
-      <nav className="w tabs" aria-label="Asset type">
-        {tabs.map(([value, label]) =>
-          controls ? (
-            <button key={label} type="button" aria-pressed={controls.type === value} onClick={() => controls.onType(value)}>{label}</button>
-          ) : (
-            <Link key={label} href={value ? `/?type=${encodeURIComponent(value)}` : '/'}>{label}</Link>
-          ),
-        )}
-      </nav>
     </header>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { BASE_COLOUR, colour, type Asset } from '@/lib/catalogue';
+import { CATEGORIES, colour, tint, TYPES, type CardData } from '@/lib/catalogue';
+import { logMissedSearch } from './actions';
 import { Card } from './components/card';
 import { HERO } from './components/hero-items';
 import { SiteHeader } from './components/site-header';
@@ -20,8 +21,10 @@ function toUrl(f: Filters) {
   return p.size ? `/?${p}` : '/';
 }
 
-function matches(a: Asset, f: Filters, skip?: 'cat') {
-  const text = `${a.title} ${a.description} ${a.keywords} ${a.category}`.toLowerCase();
+const PAGE = 60;
+
+function matches(a: CardData, f: Filters, skip?: 'cat') {
+  const text = `${a.title} ${a.category} ${a.text}`.toLowerCase();
   return (
     (!f.type || a.type === f.type) &&
     (skip === 'cat' || !f.cat || a.category === f.cat) &&
@@ -33,19 +36,43 @@ function matches(a: Asset, f: Filters, skip?: 'cat') {
 
 const showResults = () => requestAnimationFrame(() => document.getElementById('res')?.scrollIntoView());
 
-export function Catalogue({ assets, children }: { assets: Asset[]; children: React.ReactNode }) {
+export function Catalogue({ initial, total, children }: { initial: CardData[]; total: number; children: React.ReactNode }) {
+  const [assets, setAssets] = useState(initial);
+  const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(PAGE);
   const [f, setF] = useState<Filters>(EMPTY);
   const [ready, setReady] = useState(false);
 
   // Filters live in the address bar, so results can be shared and the back button keeps them.
   useEffect(() => { setF(fromUrl(window.location.search)); setReady(true); }, []);
   useEffect(() => {
+    if (total <= initial.length) return;
+    fetch('/catalogue.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setAssets)
+      .catch(() => setFailed(true));
+  }, [total, initial.length]);
+  useEffect(() => { setShown(PAGE); }, [f]);
+  useEffect(() => {
     if (ready) window.history.replaceState(null, '', toUrl(f) + window.location.hash);
   }, [f, ready]);
   useEffect(() => {
-    document.body.style.setProperty('--bg', f.cat ? colour(f.cat) : BASE_COLOUR);
-    return () => { document.body.style.removeProperty('--bg'); };
-  }, [f.cat]);
+    const tone = tint(f.cat, f.type);
+    if (!tone) return;
+    document.body.style.setProperty('--bg', tone);
+    document.body.classList.add('tinted');
+    return () => {
+      document.body.style.removeProperty('--bg');
+      document.body.classList.remove('tinted');
+    };
+  }, [f.cat, f.type]);
+  // Only record a search as missed once the whole list has arrived.
+  const complete = assets.length >= total;
+  useEffect(() => {
+    if (!ready || !complete || !f.q.trim() || assets.some((a) => matches(a, { ...EMPTY, q: f.q }))) return;
+    const timer = setTimeout(() => void logMissedSearch(f.q), 1500);
+    return () => clearTimeout(timer);
+  }, [f.q, ready, complete, assets]);
 
   const set = (patch: Partial<Filters>) => setF((old) => ({ ...old, ...patch }));
   const choose = (patch: Partial<Filters>) => { set(patch); showResults(); };
@@ -54,16 +81,25 @@ export function Catalogue({ assets, children }: { assets: Asset[]; children: Rea
   if (f.sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title));
   const forCategories = assets.filter((a) => matches(a, f, 'cat'));
   const sources = [...new Set(assets.map((a) => a.source))].sort();
-  const categories = [...new Set(assets.map((a) => a.category))];
+  const loading = !complete && !failed;
+  const unfiltered = !f.type && !f.cat && !f.src && !f.free && !f.q.trim();
+  const found = loading && unfiltered ? total : list.length;
+
+  const filtered = Boolean(f.q || f.type || f.cat || f.src || f.free);
+  const request = () => {
+    const input = document.querySelector<HTMLInputElement>('#rf input[name=asset]');
+    if (!input) return;
+    input.value = f.q;
+    input.scrollIntoView({ block: 'center' });
+    document.querySelector<HTMLInputElement>('#rf input[name=email]')?.focus({ preventScroll: true });
+  };
 
   return (
     <>
       <SiteHeader controls={{
         q: f.q,
-        type: f.type,
         onSearch: (q) => set({ q }),
         onSubmit: () => { showResults(); (document.activeElement as HTMLElement | null)?.blur(); },
-        onType: (type) => choose({ type }),
         onHome: () => setF(EMPTY),
       }} />
       <main className="w">
@@ -83,38 +119,46 @@ export function Catalogue({ assets, children }: { assets: Asset[]; children: Rea
               </button>
             ))}
           </nav>
-          <div className="main" id="res">
-            <aside>
-              <div style={{ display: 'contents' }}>
-                {['', ...categories].map((name) => (
-                  <button key={name} type="button" aria-pressed={f.cat === name} onClick={() => choose({ cat: name })}>
-                    <span>{name || 'All categories'}</span>
-                    <span>{name ? forCategories.filter((a) => a.category === name).length : forCategories.length}</span>
+          <section id="res">
+            <div className="filters">
+              <div className="chips">
+                {['', ...CATEGORIES.map(([name]) => name)].map((name) => (
+                  <button key={name} type="button" aria-pressed={f.cat === name} onClick={() => choose({ cat: name })}
+                    style={{ '--c': name ? colour(name) : undefined } as React.CSSProperties}>
+                    {name || 'All categories'}{!loading && ` (${name ? forCategories.filter((a) => a.category === name).length : forCategories.length})`}
                   </button>
                 ))}
               </div>
+              <select aria-label="Type" value={f.type} onChange={(e) => set({ type: e.target.value })}>
+                <option value="">All types</option>
+                {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
               <select aria-label="Source" value={f.src} onChange={(e) => set({ src: e.target.value })}>
                 <option value="">All sources</option>
-                {sources.map((s) => <option key={s}>{s}</option>)}
+                {sources.map((name) => <option key={name}>{name}</option>)}
               </select>
-              <label>
-                <input type="checkbox" checked={f.free} onChange={(e) => set({ free: e.target.checked })} /> Free only
-              </label>
-            </aside>
-            <section>
-              <div className="bar">
-                <span aria-live="polite">{list.length} {list.length === 1 ? 'asset' : 'assets'}</span>
-                <select aria-label="Sort" value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
-                  <option value="">Featured</option>
-                  <option value="az">Name A to Z</option>
-                </select>
-              </div>
-              <div className="grid">
-                {list.map((a) => <Card key={a.id} asset={a} />)}
-                {!list.length && <p>No assets match yet. Clear a filter, or send a request below.</p>}
-              </div>
-            </section>
-          </div>
+              <select aria-label="Sort" value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
+                <option value="">Featured</option>
+                <option value="az">Name A to Z</option>
+              </select>
+              <label className="freeonly"><input type="checkbox" checked={f.free} onChange={(e) => set({ free: e.target.checked })} /> Free only</label>
+              {filtered && <button type="button" onClick={() => setF(EMPTY)}>Clear filters</button>}
+            </div>
+            <p aria-live="polite">{loading && !unfiltered ? 'Loading all assets…' : `${found} ${found === 1 ? 'asset' : 'assets'}`}</p>
+            <div className="grid">
+              {list.slice(0, shown).map((a) => <Card key={a.id} asset={a} />)}
+              {!list.length && !loading && (
+                <div className="empty">
+                  <p>Nothing matches yet.</p>
+                  {f.q && <button type="button" className="p" onClick={request}>Request “{f.q}”</button>}
+                </div>
+              )}
+            </div>
+            {failed && <p role="alert">Couldn’t load the full list. Reload the page to try again.</p>}
+            {list.length > shown && (
+              <button type="button" className="more" onClick={() => setShown((n) => n + PAGE)}>Show more</button>
+            )}
+          </section>
         </div>
         {children}
       </main>
