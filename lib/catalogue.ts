@@ -84,6 +84,11 @@ export type Collection = { id: number; slug: string; title: string; description:
 export const isLicensed = (asset: Pick<Asset, 'reuse' | 'licence_checked_on'>) =>
   (asset.reuse === 'commercial' || asset.reuse === 'noncommercial') && Boolean(asset.licence_checked_on);
 
+export const isPublicListing = (asset: Pick<Asset, 'images' | 'reuse' | 'licence_checked_on'>) =>
+  isLicensed(asset) &&
+  Array.isArray(asset.images) &&
+  asset.images.some((image) => typeof image === 'string' && image.trim().length > 0);
+
 export const yesNo = (value: boolean | null | undefined) =>
   value === true ? 'Yes' : value === false ? 'No' : 'Not stated';
 

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { supabaseEnv } from './supabase/env';
-import { isLicensed, toCard, type Asset, type CardData, type Collection } from './catalogue';
+import { isPublicListing, toCard, type Asset, type CardData, type Collection } from './catalogue';
 import { SPIN_BUCKET, SPIN_FILE, SPIN_SIGNED_URL_TTL_SECONDS } from './private-files';
 
 /** Public, signed-out reads. Cached for a day and cleared when you save in /admin. */
@@ -14,7 +14,7 @@ function reader() {
   });
 }
 
-const CARD_FIELDS = 'id,slug,title,type,category,source,source_url,is_free,licence,images,keywords,description';
+const CARD_FIELDS = 'id,slug,title,type,category,source,source_url,is_free,licence,images,reuse,licence_checked_on,keywords,description';
 
 /** Supabase returns at most 1000 rows per request, so read in pages until one comes back empty. */
 async function allPublished<T>(fields: string): Promise<T[]> {
@@ -30,18 +30,24 @@ async function allPublished<T>(fields: string): Promise<T[]> {
   }
 }
 
+async function allPublic<T extends Pick<Asset, 'images' | 'reuse' | 'licence_checked_on'>>(fields: string): Promise<T[]> {
+  return (await allPublished<T>(fields)).filter(isPublicListing);
+}
+
 export const getCards = async (): Promise<CardData[]> =>
-  (await allPublished<Asset>(CARD_FIELDS)).map(toCard);
+  (await allPublic<Asset>(CARD_FIELDS)).map(toCard);
 
-export const getSlugs = () => allPublished<{ slug: string }>('slug');
+export const getSlugs = () =>
+  allPublic<Pick<Asset, 'slug' | 'images' | 'reuse' | 'licence_checked_on'>>('slug,images,reuse,licence_checked_on');
 
-export const getAssets = () => allPublished<Asset>('*');
+export const getAssets = () => allPublic<Asset>('*');
 
 export async function getAsset(slug: string): Promise<Asset | null> {
   const { data, error } = await reader()
     .from('assets').select('*').eq('published', true).eq('slug', slug).maybeSingle();
   if (error) throw new Error(`Could not load the asset: ${error.message}`);
-  return data as Asset | null;
+  const asset = data as Asset | null;
+  return asset && isPublicListing(asset) ? asset : null;
 }
 
 export async function getRelated(asset: Asset): Promise<CardData[]> {
@@ -50,7 +56,7 @@ export async function getRelated(asset: Asset): Promise<CardData[]> {
     .eq('category', asset.category).eq('type', asset.type).neq('id', asset.id)
     .order('position').order('id').limit(4);
   if (error) throw new Error(`Could not load related assets: ${error.message}`);
-  return (data as unknown as Asset[]).map(toCard);
+  return (data as unknown as Asset[]).filter(isPublicListing).map(toCard);
 }
 
 export async function getPublicAssetFiles(assetId: number) {
@@ -79,7 +85,7 @@ export async function getCollections(): Promise<Collection[]> {
       assets: [...items].sort((a, b) => a.position - b.position)
         .flatMap((item) => {
           const asset = assets.get(item.asset_id);
-          return asset && isLicensed(asset) ? [toCard(asset)] : [];
+          return asset ? [toCard(asset)] : [];
         }),
     }))
     .filter((collection) => collection.assets.length > 0);

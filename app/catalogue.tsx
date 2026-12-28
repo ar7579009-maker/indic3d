@@ -106,6 +106,11 @@ export function Catalogue({ initial, total, children }: { initial: CardData[]; t
         <div id="browse">
           <h1>Indian assets for VFX and 3D production</h1>
           <p className="sub">Models, scans and reference from across the subcontinent, with the source shown on every listing.</p>
+          {total === 0 && (
+            <p className="empty" role="status">
+              The catalogue is temporarily under review while we verify previews and reuse terms. You can request an asset below.
+            </p>
+          )}
           <nav id="hero" aria-label="Categories">
             {HERO.map((h) => (
               <button
@@ -147,7 +152,7 @@ export function Catalogue({ initial, total, children }: { initial: CardData[]; t
             <p aria-live="polite">{loading && !unfiltered ? 'Loading all assets…' : `${found} ${found === 1 ? 'asset' : 'assets'}`}</p>
             <div className="grid">
               {list.slice(0, shown).map((a) => <Card key={a.id} asset={a} />)}
-              {!list.length && !loading && (
+              {!list.length && !loading && (total > 0 || f.q) && (
                 <div className="empty">
                   <p>Nothing matches yet.</p>
                   {f.q && <button type="button" className="p" onClick={request}>Request “{f.q}”</button>}

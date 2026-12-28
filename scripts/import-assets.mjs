@@ -5,9 +5,13 @@
 //   npm run import -- --skip=Mint     leave out a source (comma-separated)
 //   npm run import -- --remove        delete the listings named in data/ again
 import { createClient } from '@supabase/supabase-js';
+import nextEnv from '@next/env';
 import { existsSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { gunzipSync } from 'node:zlib';
+
+const { loadEnvConfig } = nextEnv;
+loadEnvConfig(process.cwd());
 
 const args = process.argv.slice(2);
 const has = (flag) => args.includes(flag);

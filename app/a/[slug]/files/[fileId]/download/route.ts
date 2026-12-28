@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isPublicListing } from '@/lib/catalogue';
 import { downloadUrl } from '@/lib/files';
 import { serverClient } from '@/lib/supabase/server';
 
@@ -19,13 +20,13 @@ export async function GET(_request: Request, { params }: RouteContext) {
   const db = await serverClient();
   const { data: asset, error: assetError } = await db
     .from('assets')
-    .select('id')
+    .select('id,images,reuse,licence_checked_on')
     .eq('slug', slug)
     .eq('published', true)
     .eq('is_free', true)
     .maybeSingle();
   if (assetError) return message(500, 'Could not verify this download.');
-  if (!asset) return message(404, 'File not found.');
+  if (!asset || !isPublicListing(asset)) return message(404, 'File not found.');
 
   const { data: file, error: fileError } = await db
     .from('asset_files')
